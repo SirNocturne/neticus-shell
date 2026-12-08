@@ -1,12 +1,9 @@
-# The shell as one store path: the QML tree plus the generated singletons.
+# The shell's QML tree as a store path. Generated singletons are not in it: they come
+# from Neticus.Generated, on the import path.
 {
   runCommand,
-  generated,
   src,
 }:
-runCommand "neticus-shell" {} ''
+runCommand "neticus-shell" { } ''
   cp -r ${src} $out
-  chmod -R u+w $out
-  mkdir -p $out/generated
-  cp ${generated}/* $out/generated/
 ''

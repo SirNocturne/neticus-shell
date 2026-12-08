@@ -1,6 +1,6 @@
 import Quickshell
-import "../generated"
+import Neticus.Generated
 
 PanelWindow {
-    color: Tokens.bg
+    color: Tokens.black
 }
