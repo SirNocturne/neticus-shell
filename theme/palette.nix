@@ -121,10 +121,13 @@ in
     drawerPaddingTop = 22;
   };
 
+  # Hyprland's `rounding` with a `roundingPower` of 1.0 cuts a window's corners diagonally
+  # (a chamfer, `rounding` pixels each way) instead of rounding them.
   windows = {
-    rounding = 0;
+    rounding = 24;
+    roundingPower = 1.0;
     gapsIn = 4;
-    gapsOut = 8;
+    gapsOut = 4;
     border = 2;
   };
 
