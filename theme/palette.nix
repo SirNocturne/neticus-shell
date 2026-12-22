@@ -112,8 +112,9 @@ in
   };
 
   frame = {
-    thickness = 6;
-    bar = 40;
+    thickness = 10; # border all round
+    bar = 50; # the left border where the bar is: wider
+    chamfer = 15; # the 45-degree cuts of the opening
     radius = 8; # inner corners of the frame
     fillet = 12; # joint between the frame and a drawer
     drawerRadius = 4;
