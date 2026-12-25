@@ -22,6 +22,11 @@ let
     line = "2e1218"; # 1 px lines                       1.21:1
     off = "3a1a21"; # LEDs that are switched off       1.34:1
 
+    # chrome: the heads-up display's red structure
+    wash = "18040a"; # glow at the top of a full screen
+    plate = "3d0a12"; # fill of the tile that is selected
+    wire = "880425"; # hairlines and frame strokes
+
     # type
     faint = "7a6368"; # text of what can't be used       3.79:1
     muted = "9a8589"; # metadata, inactive icons         6.05:1
