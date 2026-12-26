@@ -20,13 +20,30 @@
         pulse = cfg.pulseColour;
       };
 
-      # Writes to the kernel's connector switch: "off", or "detect" to hand it back.
+      # Writes to the kernel's connector switch. Without early KMS the GPU driver is
+      # still loading when the system comes up, so wait for each connector to appear.
       setOutputs =
         state:
         lib.concatMapStrings (output: ''
-          for status in /sys/class/drm/card*-${lib.escapeShellArg output}/status; do
-            [ -e "$status" ] && echo ${state} > "$status" || echo "no connector ${output}"
+          connector=
+          for _ in $(seq 150); do
+            for path in /sys/class/drm/card*-${lib.escapeShellArg output}/status; do
+              [ -e "$path" ] && connector=$path
+            done
+            [ -n "$connector" ] && break
+            sleep 0.1
           done
+          if [ -z "$connector" ]; then
+            echo "no connector ${output}"
+          else
+            # A driver that has only just registered it may still apply the boot setting.
+            for _ in $(seq 10); do
+              echo ${state} > "$connector"
+              [ ${state} = off ] || [ "$(cat "$connector")" = connected ] && break
+              sleep 0.5
+            done
+            echo "${output}: $(cat "$connector")"
+          fi
         '') cfg.ignoreOutputs;
     in
     {
@@ -109,7 +126,10 @@
             systemd.services.boot-splash-outputs = lib.mkIf (cfg.ignoreOutputs != [ ]) {
               description = "Turn on the monitors left off during the boot splash";
               wantedBy = [ "multi-user.target" ];
-              after = [ "plymouth-quit-wait.service" ];
+              after = [
+                "plymouth-quit-wait.service"
+                "systemd-modules-load.service"
+              ];
               before = [
                 "greetd.service"
                 "display-manager.service"
