@@ -1,0 +1,202 @@
+# Neticus boot splash. Cheap to draw on purpose: the screen is flat black, every image is
+# loaded and scaled once, and only the small thing that changed is ever redrawn.
+Window.SetBackgroundTopColor(@bgR@, @bgG@, @bgB@);
+Window.SetBackgroundBottomColor(@bgR@, @bgG@, @bgB@);
+Plymouth.SetRefreshRate(30);
+
+mode = Plymouth.GetMode();
+booting = mode != "shutdown" && mode != "reboot";
+
+frames = 24;
+burst = 16;
+waves = 36;
+max_stars = 32;
+
+state = "start";
+if (mode == "shutdown") state = "shutdown";
+if (mode == "reboot") state = "reboot";
+asking = 0;
+submitted = 0;
+typed = 0;
+tick = 0;
+frame = 0;
+flare = 0;
+
+crest = Sprite();
+title = Sprite();
+box = Sprite();
+status = Sprite();
+label = Sprite();
+cursor = Sprite();
+bar = Sprite();
+for (i = 0; i < max_stars; i++) star[i] = Sprite();
+
+fun size(value) {
+  return Math.Max(1, Math.Int(value * global.k));
+}
+
+fun load(name) {
+  image = Image(name + ".png");
+  return image.Scale(size(image.GetWidth()), size(image.GetHeight()));
+}
+
+fun move(sprite, x, y) {
+  sprite.SetPosition(Math.Int(x), Math.Int(y), 1);
+}
+
+# A value that changes whenever a screen appears, goes or changes size.
+fun screens() {
+  sum = 0;
+  for (i = 0; Window.GetWidth(i); i++)
+    sum = sum * 3 + Window.GetWidth(i) * 7 + Window.GetHeight(i);
+  return sum;
+}
+
+# Plymouth centres every screen on one drawing area, as large as the largest screen and
+# starting at 0,0. Sizes follow the smallest screen.
+fun layout() {
+  width = Window.GetWidth(0);
+  height = Window.GetHeight(0);
+  inner_w = width;
+  inner_h = height;
+  for (i = 1; Window.GetWidth(i); i++) {
+    width = Math.Max(width, Window.GetWidth(i));
+    height = Math.Max(height, Window.GetHeight(i));
+    inner_w = Math.Min(inner_w, Window.GetWidth(i));
+    inner_h = Math.Min(inner_h, Window.GetHeight(i));
+  }
+  global.cx = width / 2;
+  global.cy = height / 2;
+  global.k = Math.Min(inner_w / 2560, inner_h / 2160);
+
+  for (i = 0; i < global.frames; i++) global.crest_image[i] = load("crest-" + i);
+  for (i = 0; i < global.burst; i++) global.flare_image[i] = load("flare-" + i);
+  for (i = 0; i < global.waves; i++) global.bar_image[i] = load("bar-" + i);
+  global.title_image[0] = load("title");
+  global.title_image[1] = load("title-torn-0");
+  global.title_image[2] = load("title-torn-1");
+  global.box_image[0] = load("box");
+  global.box_image[1] = load("box-rejected");
+  names[0] = "start"; names[1] = "ask"; names[2] = "rejected"; names[3] = "unlock";
+  names[4] = "system"; names[5] = "shutdown"; names[6] = "reboot";
+  for (i = 0; i < 7; i++) global.status_image[names[i]] = load("status-" + names[i]);
+
+  image = global.crest_image[0];
+  global.crest.SetImage(image);
+  move(global.crest, global.cx - image.GetWidth() / 2, global.cy - size(340) - image.GetHeight() / 2);
+  image = global.title_image[0];
+  global.title.SetImage(image);
+  move(global.title, global.cx - image.GetWidth() / 2, global.cy + size(30) - image.GetHeight() / 2);
+
+  image = global.box_image[0];
+  top = global.cy + size(160);
+  left = global.cx - image.GetWidth() / 2;
+  global.box.SetImage(image);
+  move(global.box, left, top);
+
+  inside = left + size(56);
+  move(global.status, inside, top + size(68));
+  image = load("label");
+  global.label.SetImage(image);
+  move(global.label, inside, top + size(164));
+  global.stars_x = inside + image.GetWidth();
+  global.stars_y = top + size(164);
+  image = load("star");
+  global.advance = image.GetWidth();
+  for (i = 0; i < global.max_stars; i++) {
+    global.star[i].SetImage(image);
+    move(global.star[i], global.stars_x + i * global.advance, global.stars_y);
+  }
+  global.cursor.SetImage(load("cursor"));
+  global.bar.SetImage(global.bar_image[0]);
+  move(global.bar, inside, top + size(164));
+}
+
+# Typing only touches the stars and the cursor.
+fun paint_stars() {
+  shown = 0;
+  if (global.asking) shown = Math.Min(global.typed, global.max_stars);
+  for (i = 0; i < global.max_stars; i++) global.star[i].SetOpacity(i < shown);
+  move(global.cursor, global.stars_x + shown * global.advance, global.stars_y);
+}
+
+fun paint() {
+  global.status.SetImage(global.status_image[global.state]);
+  global.box.SetImage(global.box_image[global.state == "rejected"]);
+  global.label.SetOpacity(global.asking);
+  global.cursor.SetOpacity(global.asking);
+  global.bar.SetOpacity(!global.asking);
+  paint_stars();
+}
+
+layout();
+paint();
+seen = screens();
+
+# Called for the prompt, and again for every key pressed at it. A new prompt after a
+# passphrase was sent means it was wrong.
+fun display_password(prompt, bullets) {
+  global.typed = bullets;
+  if (!global.asking) {
+    global.asking = 1;
+    global.state = "ask";
+    if (global.submitted) {
+      global.state = "rejected";
+      global.flare = global.burst * 2;
+    }
+    paint();
+    return;
+  }
+  if (bullets > 0 && global.state == "rejected") {
+    global.state = "ask";
+    paint();
+    return;
+  }
+  paint_stars();
+}
+
+fun display_normal() {
+  if (!global.asking) return;
+  global.asking = 0;
+  global.submitted = 1;
+  global.state = "unlock";
+  paint();
+}
+
+fun root_mounted() {
+  global.submitted = 0;
+  global.state = "system";
+  paint();
+}
+
+# Called 30 times a second.
+fun refresh() {
+  now = screens();
+  if (now != global.seen) {
+    global.seen = now;
+    layout();
+    paint();
+  }
+  global.tick++;
+
+  if (global.flare > 0) {
+    global.flare--;
+    step = global.burst - 1 - Math.Int(global.flare / 2);
+    global.crest.SetImage(global.flare_image[step]);
+    torn = 0;
+    if (global.flare > 10) torn = 1 + Math.Int(global.tick / 3) % 2;
+    global.title.SetImage(global.title_image[torn]);
+    if (global.flare == 0) global.title.SetImage(global.title_image[0]);
+  } else if (global.tick % 2 == 0) {
+    global.frame = (global.frame + 1) % global.frames;
+    global.crest.SetImage(global.crest_image[global.frame]);
+  }
+
+  if (global.asking) global.cursor.SetOpacity(Math.Int(global.tick / 16) % 2 == 0);
+  else global.bar.SetImage(global.bar_image[global.tick % global.waves]);
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password);
+Plymouth.SetDisplayNormalFunction(display_normal);
+Plymouth.SetRootMountedFunction(root_mounted);
+Plymouth.SetRefreshFunction(refresh);

@@ -1,0 +1,49 @@
+--- a/src/plugins/renderers/drm/plugin.c
++++ b/src/plugins/renderers/drm/plugin.c
+@@ -1191,6 +1191,34 @@
+         return mode;
+ }
+ 
++/* plymouth.ignore-connectors=DP-1,HDMI-A-1 on the kernel command line keeps
++ * the splash off those outputs. */
++static bool
++connector_is_ignored (drmModeConnector *connector)
++{
++        const char *type;
++        char name[64];
++        char *list, *entry, *state = NULL;
++        bool ignored = false;
++
++        type = drmModeGetConnectorTypeName (connector->connector_type);
++        if (type == NULL)
++                return false;
++        snprintf (name, sizeof(name), "%s-%u", type, connector->connector_type_id);
++
++        list = ply_kernel_command_line_get_key_value ("plymouth.ignore-connectors=");
++        if (list == NULL)
++                return false;
++
++        for (entry = strtok_r (list, ",", &state); entry != NULL; entry = strtok_r (NULL, ",", &state)) {
++                if (strcmp (entry, name) == 0)
++                        ignored = true;
++        }
++        free (list);
++
++        return ignored;
++}
++
+ static void
+ get_output_info (ply_renderer_backend_t *backend,
+                  uint32_t                connector_id,
+@@ -1211,6 +1239,11 @@
+             connector->count_modes <= 0)
+                 goto out;
+ 
++        if (connector_is_ignored (connector)) {
++                ply_trace ("connector %u is ignored on the kernel command line", connector_id);
++                goto out;
++        }
++
+         output_get_controller_info (backend, connector, output);
+         ply_renderer_connector_get_properties (backend, connector, output);
+         /* ignore non-desktop outputs */

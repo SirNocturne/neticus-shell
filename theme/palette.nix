@@ -1,10 +1,10 @@
 # Neticus design tokens: the one place the look is decided. Every surface that wears it
 # (the shell, Hyprland, GTK, the terminal, ...) is made from this file.
 #
-# Arasaka's design language, with Nothing's restraint: OLED black with a crimson cast, warm
-# white type, and red as the brand and the interrupt. Cyberpunk's amber and cyan are
-# accents that may flash, never surfaces. Dot-matrix type for what is displayed, an
-# angular sans for what is read. Corners are cut, not rounded.
+# Corporate hardware with restraint: OLED black with a crimson cast, warm white type, and
+# red as the brand and the interrupt. Amber and cyan are accents that may flash, never
+# surfaces. Dot-matrix type for what is displayed, an angular sans for what is read.
+# Corners are cut, not rounded.
 #
 # Colours are six hex digits, no "#". Ratios are WCAG contrast against `void`.
 #
