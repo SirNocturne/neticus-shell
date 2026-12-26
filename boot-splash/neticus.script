@@ -10,7 +10,7 @@ booting = mode != "shutdown" && mode != "reboot";
 frames = 24;
 burst = 16;
 waves = 36;
-max_stars = 32;
+max_stars = 26;
 
 state = "start";
 if (mode == "shutdown") state = "shutdown";
@@ -25,6 +25,7 @@ flare = 0;
 crest = Sprite();
 title = Sprite();
 box = Sprite();
+lock = Sprite();
 status = Sprite();
 label = Sprite();
 cursor = Sprite();
@@ -76,7 +77,8 @@ fun layout() {
   global.title_image[1] = load("title-torn-0");
   global.title_image[2] = load("title-torn-1");
   global.box_image[0] = load("box");
-  global.box_image[1] = load("box-rejected");
+  global.box_image[1] = load("box-unlock");
+  global.box_image[2] = load("box-rejected");
   names[0] = "start"; names[1] = "ask"; names[2] = "rejected"; names[3] = "unlock";
   names[4] = "system"; names[5] = "shutdown"; names[6] = "reboot";
   for (i = 0; i < 7; i++) global.status_image[names[i]] = load("status-" + names[i]);
@@ -95,6 +97,8 @@ fun layout() {
   move(global.box, left, top);
 
   inside = left + size(56);
+  global.lock.SetImage(load("lock"));
+  move(global.lock, left + image.GetWidth() - size(56 + 90), top + size(88));
   move(global.status, inside, top + size(68));
   image = load("label");
   global.label.SetImage(image);
@@ -122,7 +126,11 @@ fun paint_stars() {
 
 fun paint() {
   global.status.SetImage(global.status_image[global.state]);
-  global.box.SetImage(global.box_image[global.state == "rejected"]);
+  which = 0;
+  if (global.asking || global.state == "unlock") which = 1;
+  if (global.state == "rejected") which = 2;
+  global.box.SetImage(global.box_image[which]);
+  global.lock.SetOpacity(global.asking);
   global.label.SetOpacity(global.asking);
   global.cursor.SetOpacity(global.asking);
   global.bar.SetOpacity(!global.asking);

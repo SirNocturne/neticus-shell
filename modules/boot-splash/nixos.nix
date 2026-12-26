@@ -12,11 +12,22 @@
     }:
     let
       cfg = config.neticus.bootSplash;
+      luksNames = lib.attrNames config.boot.initrd.luks.devices;
       theme = import "${self}/boot-splash/theme.nix" {
         inherit self pkgs;
         inherit (cfg) palette title;
+        disk = if cfg.disk == null then "" else cfg.disk;
         pulse = cfg.pulseColour;
       };
+
+      # Writes to the kernel's connector switch: "off", or "detect" to hand it back.
+      setOutputs =
+        state:
+        lib.concatMapStrings (output: ''
+          for status in /sys/class/drm/card*-${lib.escapeShellArg output}/status; do
+            [ -e "$status" ] && echo ${state} > "$status" || echo "no connector ${output}"
+          done
+        '') cfg.ignoreOutputs;
     in
     {
       # So that importing it twice (alone and through the default module) is harmless.
@@ -46,13 +57,20 @@
           description = "Text set into the top of the box. The default follows the system at every rebuild.";
         };
 
+        disk = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = if lib.length luksNames == 1 then lib.head luksNames else null;
+          defaultText = lib.literalExpression "the only entry of boot.initrd.luks.devices, if there is one";
+          description = "Name of the disk the passphrase prompt says it unlocks.";
+        };
+
         ignoreOutputs = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ ];
           example = [ "DP-1" ];
           description = ''
-            Connectors the splash never draws on, at boot or at shutdown. Setting this patches
-            Plymouth, which is then compiled locally.
+            Connectors to keep dark while the splash is up. The kernel leaves them off at boot,
+            and they are turned on before the login screen and off again at shutdown.
           '';
         };
 
@@ -70,11 +88,6 @@
               enable = true;
               theme = "neticus";
               themePackages = [ theme ];
-              package = lib.mkIf (cfg.ignoreOutputs != [ ]) (
-                pkgs.plymouth.overrideAttrs (old: {
-                  patches = (old.patches or [ ]) ++ [ "${self}/boot-splash/ignore-connectors.patch" ];
-                })
-              );
             };
 
             boot.initrd.kernelModules = lib.mkIf (
@@ -90,9 +103,45 @@
               # Draw on the firmware's framebuffer until the GPU driver has loaded.
               "plymouth.use-simpledrm"
             ]
-            ++ lib.optional (cfg.ignoreOutputs != [ ]) (
-              "plymouth.ignore-connectors=" + lib.concatStringsSep "," cfg.ignoreOutputs
-            );
+            ++ map (output: "video=${output}:d") cfg.ignoreOutputs;
+
+            # Give the dark outputs back before the login screen looks for monitors.
+            systemd.services.boot-splash-outputs = lib.mkIf (cfg.ignoreOutputs != [ ]) {
+              description = "Turn on the monitors left off during the boot splash";
+              wantedBy = [ "multi-user.target" ];
+              after = [ "plymouth-quit-wait.service" ];
+              before = [
+                "greetd.service"
+                "display-manager.service"
+              ];
+              serviceConfig.Type = "oneshot";
+              script = setOutputs "detect";
+            };
+
+            # And turn them off again before the shutdown splash.
+            systemd.services.boot-splash-outputs-off = lib.mkIf (cfg.ignoreOutputs != [ ]) {
+              description = "Turn off the secondary monitors for the shutdown splash";
+              wantedBy = [
+                "poweroff.target"
+                "reboot.target"
+                "halt.target"
+                "kexec.target"
+              ];
+              # At shutdown this means: once the login screen has stopped.
+              after = [
+                "greetd.service"
+                "display-manager.service"
+              ];
+              before = [
+                "plymouth-poweroff.service"
+                "plymouth-reboot.service"
+                "plymouth-halt.service"
+                "plymouth-kexec.service"
+              ];
+              unitConfig.DefaultDependencies = false;
+              serviceConfig.Type = "oneshot";
+              script = setOutputs "off";
+            };
 
             # Leave the splash on screen until the greeter draws over it.
             systemd.services.plymouth-quit.serviceConfig.ExecStart = [

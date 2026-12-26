@@ -5,6 +5,7 @@
   palette,
   pulse,
   title,
+  disk,
 }:
 let
   fonts = import "${self}/theme/fonts.nix" { inherit pkgs; };
@@ -19,7 +20,7 @@ pkgs.runCommand "plymouth-theme-neticus"
       ]))
     ];
     palette = builtins.toJSON palette;
-    inherit pulse title;
+    inherit pulse title disk;
     script = "${self}/boot-splash/neticus.script";
     wordFont = "${fonts}/share/fonts/truetype/ChakraPetch-Bold.ttf";
     # The terminal face, so the splash matches a text greeter.

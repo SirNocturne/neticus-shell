@@ -207,6 +207,20 @@ def bar(frames=36, width=1088, pitch=16, rows=3):
         save(canvas.render(), f"bar-{n}")
 
 
+def padlock(pitch=10):
+    """A dot-matrix padlock, shown beside the passphrase."""
+    rows = (
+        "..#####..", ".##...##.", ".#.....#.", ".#.....#.",
+        "#########", "#########", "####.####", "####.####", "#########", "#########",
+    )
+    canvas = Canvas(len(rows[0]) * pitch, len(rows) * pitch)
+    for y, row in enumerate(rows):
+        for x, cell in enumerate(row):
+            if cell == "#":
+                canvas.dot(x * pitch + pitch / 2, y * pitch + pitch / 2, pitch * 0.42, SIGNAL)
+    save(canvas.render(), "lock")
+
+
 def assemble():
     with open(os.environ["script"]) as source:
         script = source.read()
@@ -226,16 +240,21 @@ crest()
 wordmark()
 bar()
 title = os.environ["title"]
+# While the disk is locked the box says so, to tell it apart from a login screen.
+disk = os.environ["disk"]
 box("box", DIM, title)
-box("box-rejected", HOT, title)
+box("box-unlock", DIM, f"disk unlock · {title}")
+box("box-rejected", HOT, f"disk unlock · {title}")
+padlock()
 text("status-start", "starting", MUTED)
-text("status-ask", "unlock encrypted volume", MUTED)
-text("status-rejected", "passphrase rejected, try again", HOT)
-text("status-unlock", "unlocking", MUTED)
+what = f'"{disk}"' if disk else "the encrypted disk"
+text("status-ask", f"unlock {what} to continue booting", MUTED)
+text("status-rejected", "wrong disk passphrase, try again", HOT)
+text("status-unlock", "unlocking disk", MUTED)
 text("status-system", "starting system", MUTED)
 text("status-shutdown", "shutting down", MUTED)
 text("status-reboot", "rebooting", MUTED)
-text("label", "passphrase: ", MUTED)
+text("label", "disk passphrase: ", MUTED)
 text("star", "*", INK)
 cursor = Image.new("RGBA", (math.ceil(MONO.getlength(" ")), LINE))
 ImageDraw.Draw(cursor).rectangle([1, 5, cursor.width - 2, LINE - 6], fill=SIGNAL + (255,))
